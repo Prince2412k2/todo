@@ -12,9 +12,6 @@ dist
 dist-ssr
 *.local
 
-src/components
-src/types
-src/constants
 
 # Editor directories and files
 .vscode/*
