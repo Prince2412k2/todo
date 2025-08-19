@@ -1,0 +1,396 @@
+import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import type { JSX } from "react";
+import { FaFire, FaTrash } from "react-icons/fa6";
+import { FiPlus } from "react-icons/fi";
+
+
+type ColumnEnum = "backlog" | "todo" | "doing" | "done";
+type setCardsType = React.Dispatch<React.SetStateAction<Array<CardType>>>;
+type DropIndicatorType = {
+  beforeId: string;
+  column: ColumnEnum;
+}
+
+type CardType = {
+  title: string;
+  id: string;
+  column: ColumnEnum;
+}
+
+type ColorProp = {
+  bg: `bg-${string}`;
+  border: `border-${string}`;
+  placeHolder: `placeholder-${string}`;
+  grad: string;
+}
+
+type ColumnType = {
+  title: string;
+  headingColor: string;
+  column: ColumnEnum;
+  cards: Array<CardType>;
+  setCards: setCardsType;
+}
+
+type CardProp = CardType & { handleDragStart: Function; };
+
+const ColorMapper: Record<ColumnEnum, ColorProp> = {
+  "backlog": {
+    bg: "bg-violet-400",
+    border: "border-violet-400",
+    placeHolder: "placeholder-violet-300",
+    grad: "bg-violet-400/20",
+  },
+  "todo": {
+    bg: "bg-yellow-400",
+    border: "border-yellow-400",
+    placeHolder: "placeholder-yellow-300",
+    grad: "bg-yellow-400/20",
+
+  },
+  "doing": {
+    bg: "bg-blue-400",
+    border: "border-blue-400",
+    placeHolder: "placeholder-blue-300",
+    grad: "bg-blue-400/20",
+
+  },
+  "done": {
+    bg: "bg-emerald-400",
+    border: "border-emerald-400",
+    placeHolder: "placeholder-emerald-300",
+    grad: "bg-emerald-400/20",
+
+
+  }
+}
+
+const List = (): JSX.Element => {
+  return (
+    <div className="h-screen w-full bg-neutral-900 text-neutral-50">
+      <Board />
+    </div>
+  );
+};
+
+// done
+const Board = (): JSX.Element => {
+  const [cards, setCards] = useState<Array<CardType>>([]);
+  const [hasChecked, setHasChecked] = useState<Boolean>(false)
+
+  useEffect(() => {
+    hasChecked && localStorage.setItem("cards", JSON.stringify(cards));
+  }, [cards]
+  );
+
+  useEffect(() => {
+    const cardData = localStorage.getItem("cards");
+    setCards(cardData ? JSON.parse(cardData) : DEAFULT_CARDS);
+    setHasChecked(true);
+  }, [])
+
+
+  return (
+    <div className="flex h-full w-full gap-3 overflow-scroll p-12">
+      <Column
+        title="BackLog"
+        column="backlog"
+        headingColor="text-neutral-500"
+        cards={cards}
+        setCards={setCards}
+      />
+      <Column
+        title="TODO"
+        column="todo"
+        headingColor="text-yellow-200"
+        cards={cards}
+        setCards={setCards}
+      />
+      <Column
+        title="In Progress"
+        column="doing"
+        headingColor="text-blue-200"
+        cards={cards}
+        setCards={setCards}
+      />
+      <Column
+        title="Complete"
+        column="done"
+        headingColor="text-emerald-200"
+        cards={cards}
+        setCards={setCards}
+      />
+      <BurnBarrel setCards={setCards} />
+    </div>
+  );
+};
+
+// done
+const Column = ({ title, headingColor, column, cards, setCards }: ColumnType): JSX.Element => {
+  const [active, setActive] = useState<Boolean>(false);
+
+  const handleDragStart = (e: React.DragEvent, card: CardType) => {
+    e.dataTransfer.setData("cardId", card.id)
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    highlightIndicator(e);
+    setActive(true);
+  }
+
+  const highlightIndicator = (e: React.DragEvent) => {
+    const indicators: Array<HTMLElement> = getIndicators();
+    clearHighlights(indicators);
+    const el = getNearestindicator(e, indicators);
+    el.element.style.opacity = "1";
+  };
+
+  const clearHighlights = (els?: Array<HTMLElement>) => {
+    const indicators: Array<HTMLElement> = els || getIndicators();
+    indicators.forEach((i) => { i.style.opacity = "0" })
+  }
+  const getNearestindicator: Function = (e: React.DragEvent, indicators: Array<HTMLElement>): { offset: number, element: Element } => {
+    const DISTANCE_OFFSET = 50;
+    const el = indicators.reduce(
+      (closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = e.clientY - (box.top + DISTANCE_OFFSET);
+        if (offset < 0 && offset > closest.offset) {
+          return { offset, element: child }
+        } else { return closest }
+      }, {
+      offset: Number.NEGATIVE_INFINITY,
+      element: indicators[indicators.length - 1]
+    }
+    );
+    return el;
+  };
+
+  const getIndicators = (): Array<HTMLElement> => {
+    return Array.from(document.querySelectorAll(`[data-column="${column}"`));
+  }
+
+  const handleDragLeave = () => {
+    setActive(false);
+    clearHighlights();
+  }
+
+  const handleDragEnd = (e: React.DragEvent) => {
+    setActive(false);
+    clearHighlights();
+
+    const cardId = e.dataTransfer.getData("cardId");
+    const indicators = getIndicators();
+    const { element } = getNearestindicator(e, indicators);
+    const before = element.dataset.before || "-1";
+
+    if (before !== cardId) {
+      let copy = [...cards];
+      let cardToTransfer = copy.find((c: CardType) => c.id === cardId);
+      if (!cardToTransfer) return;
+
+      cardToTransfer = { ...cardToTransfer, column };
+      copy = copy.filter((c) => c.id !== cardId);
+      const moveToBack = before === "-1";
+
+      if (moveToBack) {
+        copy.push(cardToTransfer);
+      } else {
+        const insertAtIndex = copy.findIndex((el) => el.id === before);
+        if (insertAtIndex == undefined) return;
+        copy.splice(insertAtIndex, 0, cardToTransfer)
+      }
+      setCards(copy);
+    }
+  };
+
+
+
+  const filteredCards = cards.filter((c) => c.column == column);
+  return (
+    <div className="w-56 shrink-0">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className={`font-medium ${headingColor}`}>
+          {title}
+        </h3>
+        <span className="rounded text-sm text-neutral-400">
+          {filteredCards.length}
+        </span>
+      </div>
+      <div onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDragEnd}
+        className={`h-full w-full rounded-xl  transition-colors ${!active ? "bg-neutral-800/0 " : "bg-neutral-800/50 "}`}>
+        {filteredCards.map((c) => {
+          return <Card handleDragStart={handleDragStart} key={c.id} {...c} />
+        })}
+        <DropIndicator beforeId="-1" column={column} />
+        <AddCard column={column} setCards={setCards} />
+
+      </div>
+    </div >
+  )
+};
+
+// done
+const Card = ({ title, id, column, handleDragStart }: CardProp): JSX.Element => {
+  return (
+    <>
+      <DropIndicator beforeId={id} column={column} />
+      <motion.div
+        layout
+        layoutId={id}
+        draggable="true"
+        onDragStart={(e) => handleDragStart(e, { title, id, column })}
+        className="cursor-grab rounded border border-neutral-700 bg-neutral-800 p-3 active:cursor-grabbing">
+        <p className="text-sm text-neutral-100">
+          {title}
+        </p>
+      </motion.div>
+    </>
+  )
+}
+
+//done
+const DropIndicator = ({ beforeId, column }: DropIndicatorType): JSX.Element => {
+  return (
+    <div data-before={beforeId || "-1"}
+      data-column={column}
+      className={`my-0.5 h-0.5 w-full ${ColorMapper[column].bg} opacity-0`} />
+
+  )
+}
+
+const BurnBarrel = ({ setCards }: { setCards: setCardsType }): JSX.Element => {
+  const [active, setActive] = useState<Boolean>(false)
+
+  const handleDragOver = (e: React.DragEvent): void => {
+    e.preventDefault();
+    setActive(true);
+  }
+  const handleDragLeave = () => {
+    setActive(false);
+  }
+  const handleDragEnd = (e: React.DragEvent) => {
+    const cardId = e.dataTransfer.getData("cardId");
+    setCards((pv) => pv.filter((c) => c.id !== cardId));
+    setActive(false)
+  }
+  return (
+    <div
+      onDrop={handleDragEnd}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      className={`
+      mt-10 grid h-56 w-56 shrink-0 place-content-center rounded border text-3xl 
+      ${active
+          ? "border-red-800 bg-red-800/20 text-red-500"
+          : " border-neutral-500 bg-neutral-500/20 text-neutral-500"}`
+      }>
+      {active ? <FaFire className="animate-bounce" /> : <FaTrash />}
+    </div>
+  );
+
+}
+
+const AddCard = ({ column, setCards }: { column: ColumnEnum, setCards: setCardsType }): JSX.Element => {
+  const [text, setText] = useState("")
+  const [adding, setAdding] = useState(false)
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!text.trim().length) return;
+    const newCard: CardType = {
+      column,
+      title: text.trim(),
+      id: Math.random().toString(),
+    };
+    setCards((pv: Array<CardType>) => [...pv, newCard]);
+    setAdding(false)
+  };
+  return (
+    <>
+      {adding ? (
+        <motion.form layout onSubmit={handleSubmit}>
+          <textarea
+            onChange={(e) => setText(e.target.value)}
+            autoFocus
+            placeholder="Add new task..."
+            className={`w-full rounded border ${ColorMapper[column].border} ${ColorMapper[column].grad} p-3 text-sm text-neutral-50 ${ColorMapper[column].placeHolder} focus:outline-0`} />
+          <div className="mt-1.5 flex items-center justify-end gap-1.5">
+            <button onClick={() => setAdding(false)}
+              className="px-3 py-1.5 text-xs text-neutral-400 transition-colors hover:text-neutral-50"
+            > Close
+            </button>
+            <button type="submit" className="flex items-center gap-1.5 rounded bg bg-neutral-50 px-3 py-1.5 text-xs text-neutral-950 transition-colors hover:bg-neutral-300">
+              <span>Add</span>
+              <FiPlus />
+            </button>
+          </div>
+        </motion.form>
+      ) : (<motion.button layout
+        onClick={() => setAdding(true)}
+        className="flex w-full items-center gap-1.5 px-3 py-1.5 text-xs text-neutral-400 transition-colors hover:text-neutral-50">
+        <span>Add Card</span>
+        <FiPlus />
+      </motion.button>)}
+    </>
+  );
+}
+
+const DEAFULT_CARDS: Array<CardType> = [
+  {
+    title: "Refactor the context API in a separate branch",
+    id: "0",
+    column: "doing"
+  },
+  {
+    title: "Design new landing page",
+    id: "1",
+    column: "todo"
+  },
+  {
+    title: "Fix login redirect bug",
+    id: "2",
+    column: "backlog"
+  },
+  {
+    title: "Update project dependencies",
+    id: "3",
+    column: "done"
+  },
+  {
+    title: "Implement drag-and-drop for task board",
+    id: "4",
+    column: "doing"
+  },
+  {
+    title: "Write unit tests for user service",
+    id: "5",
+    column: "todo"
+  },
+  {
+    title: "Conduct UX audit for mobile view",
+    id: "6",
+    column: "backlog"
+  },
+  {
+    title: "Optimize image loading performance",
+    id: "7",
+    column: "done"
+  },
+  {
+    title: "Set up CI/CD pipeline",
+    id: "8",
+    column: "todo"
+  },
+  {
+    title: "Review pull request #245",
+    id: "9",
+    column: "doing"
+  }
+];
+
+export default List;
