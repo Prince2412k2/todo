@@ -31,7 +31,7 @@ const Board = (): JSX.Element => {
         <Column
           title="BackLog"
           column="backlog"
-          headingColor="text-neutral-500"
+          headingColor="text-violet-200"
         />
         <Column
           title="TODO"
