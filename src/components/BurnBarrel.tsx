@@ -1,10 +1,19 @@
-import type { setCardsType } from "@/types"
 import type { JSX } from "react/jsx-dev-runtime"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { FaFire, FaTrash } from "react-icons/fa6"
 
-const BurnBarrel = ({ setCards }: { setCards: setCardsType }): JSX.Element => {
-  const [active, setActive] = useState<Boolean>(false)
+import type { CardType } from "@/types"
+import { CardsContext } from "@/constants/context"
+
+const BurnBarrel = (): JSX.Element => {
+
+  const context = useContext(CardsContext);
+
+  if (!context) {
+    throw new Error("CardsContext must be used within a CardsProvider");
+  }
+  const setCards = context[1];
+  const [active, setActive] = useState<boolean>(false)
 
   const handleDragOver = (e: React.DragEvent): void => {
     e.preventDefault();
@@ -15,7 +24,7 @@ const BurnBarrel = ({ setCards }: { setCards: setCardsType }): JSX.Element => {
   }
   const handleDragEnd = (e: React.DragEvent) => {
     const cardId = e.dataTransfer.getData("cardId");
-    setCards((pv) => pv.filter((c) => c.id !== cardId));
+    setCards((pv: Array<CardType>) => pv.filter((c: CardType) => c.id !== cardId));
     setActive(false)
   }
   return (

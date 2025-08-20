@@ -24,10 +24,12 @@ export type ColumnType = {
   title: string;
   headingColor: string;
   column: ColumnEnum;
-  cards: Array<CardType>;
-  setCards: setCardsType;
 }
 
-export type CardProp = CardType & { handleDragStart: Function; };
+export type DragEvent = React.DragEvent;
+
+export type HandleDragStartType = (e: React.DragEvent, card: CardType) => void;
+
+export type CardProp = CardType & { handleDragStart: HandleDragStartType; };
 
 

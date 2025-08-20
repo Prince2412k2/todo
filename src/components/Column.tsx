@@ -1,18 +1,25 @@
-
 import type { CardType, ColumnType } from "@/types"
-import { useState } from "react";
+import React, { useContext, useState } from "react";
 import type { JSX } from "react";
 import Card from "./Card";
 import DropIndicator from "./DropIndicator";
 import AddCard from "./AddCard";
+import { CardsContext } from "@/constants/context";
 
 
 
-const Column = ({ title, headingColor, column, cards, setCards }: ColumnType): JSX.Element => {
-  const [active, setActive] = useState<Boolean>(false);
+const Column = ({ title, headingColor, column }: ColumnType): JSX.Element => {
+  const [active, setActive] = useState<boolean>(false);
+  const cardsContext = useContext(CardsContext);
 
-  const handleDragStart = (e: React.DragEvent, card: CardType) => {
-    e.dataTransfer.setData("cardId", card.id)
+  if (!cardsContext) {
+    throw new Error("CardsContext and DragContext must be used within a their respective Providers");
+  }
+  const [cards, setCards] = cardsContext;
+
+  const handleDragStart = (e:  React.MouseEvent | React.TouchEvent | React.PointerEvent, card: CardType): void => {
+    const dragEvent = e as unknown as React.DragEvent;
+    dragEvent.dataTransfer.setData("cardId", card.id)
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -32,7 +39,7 @@ const Column = ({ title, headingColor, column, cards, setCards }: ColumnType): J
     const indicators: Array<HTMLElement> = els || getIndicators();
     indicators.forEach((i) => { i.style.opacity = "0" })
   }
-  const getNearestindicator: Function = (e: React.DragEvent, indicators: Array<HTMLElement>): { offset: number, element: Element } => {
+  const getNearestindicator = (e: React.DragEvent, indicators: Array<HTMLElement>): { offset: number, element: HTMLElement } => {
     const DISTANCE_OFFSET = 50;
     const el = indicators.reduce(
       (closest, child) => {
@@ -89,7 +96,8 @@ const Column = ({ title, headingColor, column, cards, setCards }: ColumnType): J
 
 
 
-  const filteredCards = cards.filter((c) => c.column == column);
+
+  const filteredCards = cards.filter((c: CardType) => c.column == column);
   return (
     <div className="w-56 shrink-0">
       <div className="mb-3 flex items-center justify-between">
@@ -109,7 +117,6 @@ const Column = ({ title, headingColor, column, cards, setCards }: ColumnType): J
         })}
         <DropIndicator beforeId="-1" column={column} />
         <AddCard column={column} setCards={setCards} />
-
       </div>
     </div >
   )
